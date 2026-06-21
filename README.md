@@ -4,6 +4,8 @@
 
 自用单机工程项目台账管理系统。基于 [go-admin](https://github.com/go-admin-team/go-admin) 二开，支持 SQLite 单文件数据库，目录拷贝即可迁移。
 
+![image-20260622002542060](./assets/image-20260622002542060.png)
+
 **作者：** xcmrfc
 
 ## 快速开始
