@@ -1,8 +1,8 @@
 package global
 
 const (
-	// Version go-admin version info
-	Version = "2.2.0"
+	// Version EAST-PEMS 应用版本号
+	Version = "1.0.0"
 )
 
 var (
