@@ -1,18 +1,105 @@
-# Build and Release Folders
-bin-debug/
-bin-release/
-[Oo]bj/
-[Bb]in/
-
-# Other files and folders
+# =========================
+# 操作系统
+# =========================
+.DS_Store
+Thumbs.db
+Desktop.ini
+ehthumbs.db
+readme_plan.md
+# =========================
+# IDE / 编辑器
+# =========================
+.idea/
+*.iml
+.vscode
+.vscode/*
+!.vscode/extensions.json
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
 .settings/
 
-# Executables
-*.swf
-*.air
-*.ipa
-*.apk
+# =========================
+# Node / 前端
+# =========================
+node_modules/
+dist/
+dist-ssr/
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+package-lock.json
+yarn.lock
 
-# Project files, i.e. `.project`, `.actionScriptProperties` and `.flexProperties`
-# should NOT be excluded as they contain compiler settings and other important
-# information for Eclipse / Flash Builder.
+east-pems-ui/dist/
+
+# =========================
+# Go / 后端
+# =========================
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage.out
+coverage.html
+vendor/
+
+east-pems-api/east-pems
+east-pems-api/east-pems.exe
+east-pems-api/main.exe
+east-pems-api/temp/
+east-pems-api/static/uploadfile/
+east-pems-api/web/dist/
+
+# 本地开发配置（含数据库连接等敏感信息）
+east-pems-api/config/settings.dev.yml
+east-pems-api/config/settings.dev.*.yml
+east-pems-api/config/settings.dev.*.yml.log
+east-pems-api/config/settings.dev.yml.log
+east-pems-api/config/settings.b.dev.yml
+east-pems-api/config/settings.deva.yml
+east-pems-api/cmd/migrate/migration/version-local/*
+!east-pems-api/cmd/migrate/migration/version-local/doc.go
+
+# 运行时数据库（保留初始化种子库）
+*.db
+!east-pems-api/east-pems-db-fresh.db
+
+# =========================
+# 打包产物（保留 release/ 下脚本）
+# =========================
+release/win64/
+release/linux64/
+
+# =========================
+# 日志与临时文件
+# =========================
+logs/
+*.log
+temp/
+tmp/
+*.tmp
+*.bak
+*.swp
+*~
+
+# =========================
+# 环境变量 / 密钥
+# =========================
+.env
+.env.local
+.env.*.local
+
+# =========================
+# 其他构建目录
+# =========================
+debug/
+[Oo]bj/
+[Bb]in/
