@@ -17,6 +17,7 @@ func registerAttachmentRouter(v1 *gin.RouterGroup, authMiddleware *jwt.GinJWTMid
 	r := v1.Group("/attachment").Use(authMiddleware.MiddlewareFunc()).Use(middleware.AuthCheckRole()).Use(actions.PermissionAction())
 	{
 		r.POST("/upload", api.Upload)
+		r.PUT("/bind", api.Bind)
 		r.GET("/:id/preview", api.Preview)
 		r.GET("/:id/download", api.Download)
 		r.GET("", api.GetPage)

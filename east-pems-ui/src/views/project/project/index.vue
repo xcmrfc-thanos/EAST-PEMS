@@ -71,9 +71,7 @@
         <a-row :gutter="16">
           <a-col :span="12">
             <a-form-item field="category" label="工程类型">
-              <a-select v-model="modalForm.category" placeholder="请选择工程类型" allow-clear allow-search allow-create>
-                <a-option v-for="item in categoryOptions" :key="item.value" :value="item.value">{{ item.label }}</a-option>
-              </a-select>
+              <a-input v-model="modalForm.category" placeholder="请输入工程类型，如市政、房建" allow-clear />
             </a-form-item>
           </a-col>
           <a-col :span="12">
@@ -87,32 +85,24 @@
         <a-row :gutter="16">
           <a-col :span="12">
             <a-form-item field="partyA" label="建设单位">
-              <a-select v-model="modalForm.partyA" placeholder="请选择或输入建设单位" allow-clear allow-search allow-create>
-                <a-option v-for="item in orgOptions" :key="`partyA-${item.value}`" :value="item.value">{{ item.label }}</a-option>
-              </a-select>
+              <OrgNameSelect v-model="modalForm.partyA" placeholder="输入单位名称搜索，或直接输入" />
             </a-form-item>
           </a-col>
           <a-col :span="12">
             <a-form-item field="partyB" label="施工单位">
-              <a-select v-model="modalForm.partyB" placeholder="请选择或输入施工单位" allow-clear allow-search allow-create>
-                <a-option v-for="item in orgOptions" :key="`partyB-${item.value}`" :value="item.value">{{ item.label }}</a-option>
-              </a-select>
+              <OrgNameSelect v-model="modalForm.partyB" placeholder="输入单位名称搜索，或直接输入" />
             </a-form-item>
           </a-col>
         </a-row>
         <a-row :gutter="16">
           <a-col :span="12">
             <a-form-item field="supervisor" label="监理单位">
-              <a-select v-model="modalForm.supervisor" placeholder="请选择或输入监理单位" allow-clear allow-search allow-create>
-                <a-option v-for="item in orgOptions" :key="`supervisor-${item.value}`" :value="item.value">{{ item.label }}</a-option>
-              </a-select>
+              <OrgNameSelect v-model="modalForm.supervisor" placeholder="输入单位名称搜索，或直接输入" />
             </a-form-item>
           </a-col>
           <a-col :span="12">
             <a-form-item field="designer" label="设计单位">
-              <a-select v-model="modalForm.designer" placeholder="请选择或输入设计单位" allow-clear allow-search allow-create>
-                <a-option v-for="item in orgOptions" :key="`designer-${item.value}`" :value="item.value">{{ item.label }}</a-option>
-              </a-select>
+              <OrgNameSelect v-model="modalForm.designer" placeholder="输入单位名称搜索，或直接输入" />
             </a-form-item>
           </a-col>
         </a-row>
@@ -145,6 +135,16 @@
           <a-col :span="12"></a-col>
         </a-row>
         <a-form-item field="address" label="项目地址"><a-input v-model="modalForm.address" /></a-form-item>
+        <a-form-item label="立项资料">
+          <InlineAttachmentField
+            v-model="projectAttachmentPath"
+            :project-id="modalForm.projectId"
+            :category="ATTACHMENT_CATEGORY_PROJECT"
+            accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.xls,.xlsx"
+            :ensure-context="ensureProjectSaved"
+            @context-ready="handleProjectContextReady"
+          />
+        </a-form-item>
         <a-form-item field="remark" label="备注"><a-textarea v-model="modalForm.remark" :auto-size="{ minRows: 2, maxRows: 4 }" /></a-form-item>
       </a-form>
     </a-modal>
@@ -264,13 +264,14 @@
 import { getCurrentInstance, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import ProjectListLayout from '@/components/ProjectListLayout.vue';
+import OrgNameSelect from '@/components/OrgNameSelect.vue';
+import InlineAttachmentField from '@/components/InlineAttachmentField.vue';
 import { IconDelete, IconDownload, IconEdit, IconEye, IconPlus } from '@arco-design/web-vue/es/icon';
 import { optionselect as getDictDataOptionselect } from '@/api/admin/sys-dict-data';
 import { addProject, exportProjectExcel, getProject, getProjectSummary, removeProject, updateProject } from '@/api/project/project';
 import { addProgress, removeProgress, updateProgress } from '@/api/project/progress';
 import {
-  PROJECT_CATEGORY_DICT_TYPE,
-  PROJECT_ORG_DICT_TYPE,
+  ATTACHMENT_CATEGORY_PROJECT,
   PROJECT_STATUS_COLORS,
   PROJECT_STATUS_DICT_TYPE,
 } from '@/constants/project';
@@ -311,8 +312,7 @@ const detailData = ref({});
 const currentDetailProjectId = ref(0);
 const progressModalVisible = ref(false);
 const statusOptions = ref([]);
-const categoryOptions = ref([]);
-const orgOptions = ref([]);
+const projectAttachmentPath = ref('');
 const progressModalForm = reactive({
   progressId: 0,
   projectId: 0,
@@ -413,20 +413,6 @@ const loadStatusOptions = async () => {
   }
 };
 
-const loadCategoryOptions = async () => {
-  const res = await getDictDataOptionselect({ dictType: PROJECT_CATEGORY_DICT_TYPE });
-  if (res.code === 200) {
-    categoryOptions.value = normalizeDictOptions(res.data);
-  }
-};
-
-const loadOrgOptions = async () => {
-  const res = await getDictDataOptionselect({ dictType: PROJECT_ORG_DICT_TYPE });
-  if (res.code === 200) {
-    orgOptions.value = normalizeDictOptions(res.data);
-  }
-};
-
 const queryValue = (value) => (Array.isArray(value) ? value[0] || '' : value || '');
 
 const applyRouteQuery = () => {
@@ -500,6 +486,7 @@ const resetModalForm = () => {
     recordDate: '',
     remark: '',
   });
+  projectAttachmentPath.value = '';
 };
 
 const handleAdd = () => {
@@ -541,6 +528,41 @@ const handleDetail = async (record) => {
 
 const handleCancel = () => {
   modalVisible.value = false;
+};
+
+/**
+ * 上传立项资料前自动暂存工程（市面常见的「先传后存」体验）。
+ */
+const ensureProjectSaved = () =>
+  new Promise((resolve, reject) => {
+    if (modalForm.projectId) {
+      resolve(modalForm.projectId);
+      return;
+    }
+    proxy.$refs.modalFormRef.validate(async (errors) => {
+      if (errors) {
+        proxy.$message.warning('请先填写项目名称和工程状态后再上传');
+        reject(new Error('validate'));
+        return;
+      }
+      const res = await addProject(modalForm);
+      if (res.code === 200) {
+        modalForm.projectId = res.data;
+        proxy.$notification.success('工程已自动暂存，可继续上传资料');
+        await loadTable();
+        resolve(res.data);
+      } else {
+        proxy.$notification.error(res.msg);
+        reject(new Error(res.msg || 'save failed'));
+      }
+    });
+  });
+
+/**
+ * 自动暂存完成后同步项目 ID。
+ */
+const handleProjectContextReady = (projectId) => {
+  modalForm.projectId = projectId;
 };
 
 const resetProgressModalForm = () => {
@@ -614,10 +636,14 @@ const handleSubmit = (done) => {
       done(false);
       return;
     }
+    const isNew = !modalForm.projectId;
     const api = modalForm.projectId ? updateProject : addProject;
     const res = await api(modalForm);
     if (res.code === 200) {
-      proxy.$notification.success(modalForm.projectId ? '修改成功' : '新增成功');
+      if (isNew) {
+        modalForm.projectId = res.data;
+      }
+      proxy.$notification.success(isNew ? '新增成功' : '修改成功');
       modalVisible.value = false;
       await loadTable();
       done();
@@ -654,7 +680,7 @@ watch(
 
 onMounted(async () => {
   applyRouteQuery();
-  await Promise.all([loadStatusOptions(), loadCategoryOptions(), loadOrgOptions()]);
+  await loadStatusOptions();
   await loadTable();
 });
 </script>

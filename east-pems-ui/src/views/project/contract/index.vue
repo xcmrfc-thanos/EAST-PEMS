@@ -97,16 +97,12 @@
       <a-row :gutter="16">
         <a-col :span="12">
           <a-form-item field="partyA" label="签约甲方">
-            <a-select v-model="modalForm.partyA" placeholder="请选择或输入甲方" allow-clear allow-search allow-create>
-              <a-option v-for="item in orgOptions" :key="`partyA-${item.value}`" :value="item.value">{{ item.label }}</a-option>
-            </a-select>
+            <OrgNameSelect v-model="modalForm.partyA" placeholder="输入单位名称搜索，或直接输入" />
           </a-form-item>
         </a-col>
         <a-col :span="12">
           <a-form-item field="partyB" label="签约乙方">
-            <a-select v-model="modalForm.partyB" placeholder="请选择或输入乙方" allow-clear allow-search allow-create>
-              <a-option v-for="item in orgOptions" :key="`partyB-${item.value}`" :value="item.value">{{ item.label }}</a-option>
-            </a-select>
+            <OrgNameSelect v-model="modalForm.partyB" placeholder="输入单位名称搜索，或直接输入" />
           </a-form-item>
         </a-col>
       </a-row>
@@ -138,11 +134,14 @@
         <a-textarea v-model="modalForm.payTerms" :auto-size="{ minRows: 2, maxRows: 4 }" placeholder="付款节点说明" />
       </a-form-item>
       <a-form-item field="filePath" label="合同附件">
-        <a-select v-model="modalForm.filePath" placeholder="请选择已上传附件" allow-clear allow-search>
-          <a-option v-for="item in attachmentOptions" :key="item.attachmentId" :value="item.filePath">
-            {{ item.fileName }}（{{ item.category }}）
-          </a-option>
-        </a-select>
+        <InlineAttachmentField
+          v-model="modalForm.filePath"
+          :project-id="modalForm.projectId"
+          :contract-id="modalForm.contractId"
+          :category="ATTACHMENT_CATEGORY_CONTRACT"
+          accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+          :ensure-context="ensureProjectSelected"
+        />
       </a-form-item>
       <a-form-item field="remark" label="备注">
         <a-textarea v-model="modalForm.remark" :auto-size="{ minRows: 2, maxRows: 4 }" />
@@ -155,12 +154,14 @@
 <script setup>
 import { getCurrentInstance, onMounted, reactive, ref } from 'vue';
 import ProjectListLayout from '@/components/ProjectListLayout.vue';
+import OrgNameSelect from '@/components/OrgNameSelect.vue';
+import InlineAttachmentField from '@/components/InlineAttachmentField.vue';
 import { IconDelete, IconDownload, IconEdit, IconPlus } from '@arco-design/web-vue/es/icon';
 import { optionselect as getDictDataOptionselect } from '@/api/admin/sys-dict-data';
 import { addContract, exportContractExcel, getContract, removeContract, updateContract } from '@/api/project/contract';
-import { getAttachment } from '@/api/project/attachment';
 import { getProject } from '@/api/project/project';
-import { CONTRACT_TYPE_DICT_TYPE, PROJECT_ORG_DICT_TYPE } from '@/constants/project';
+import { ATTACHMENT_CATEGORY_CONTRACT, CONTRACT_TYPE_DICT_TYPE } from '@/constants/project';
+import { bindAttachmentAfterSave } from '@/utils/attachment';
 import { nextAutoCode } from '@/utils/auto-code';
 import { normalizeDictOptions } from '@/utils/dict';
 
@@ -190,8 +191,6 @@ const modalForm = reactive({
 const modalVisible = ref(false);
 const projectOptions = ref([]);
 const typeOptions = ref([]);
-const orgOptions = ref([]);
-const attachmentOptions = ref([]);
 const tableData = ref([]);
 const columns = [
   { title: '合同ID', dataIndex: 'contractId' },
@@ -231,24 +230,6 @@ const loadTypeOptions = async () => {
   }
 };
 
-const loadOrgOptions = async () => {
-  const res = await getDictDataOptionselect({ dictType: PROJECT_ORG_DICT_TYPE });
-  if (res.code === 200) {
-    orgOptions.value = normalizeDictOptions(res.data);
-  }
-};
-
-const loadAttachments = async (projectId) => {
-  if (!projectId) {
-    attachmentOptions.value = [];
-    return;
-  }
-  const res = await getAttachment({ pageIndex: 1, pageSize: 9999, projectId });
-  if (res.code === 200) {
-    attachmentOptions.value = res.data.list || [];
-  }
-};
-
 const loadTable = async () => {
   const res = await getContract({ ...pager, ...queryForm });
   if (res.code === 200) {
@@ -261,12 +242,22 @@ const loadTable = async () => {
   }
 };
 
-const handleProjectChange = async (projectId) => {
+const handleProjectChange = (projectId) => {
   const project = projectOptions.value.find((row) => row.projectId === projectId);
   if (project?.partyA) {
     modalForm.partyA = project.partyA;
   }
-  await loadAttachments(projectId);
+};
+
+/**
+ * 上传合同附件前校验已选项目。
+ */
+const ensureProjectSelected = async () => {
+  if (modalForm.projectId) {
+    return modalForm.projectId;
+  }
+  proxy.$message.warning('请先选择所属项目');
+  throw new Error('no project');
 };
 
 const handleQuery = async () => {
@@ -317,7 +308,6 @@ const resetModalForm = () => {
     filePath: '',
     remark: '',
   });
-  attachmentOptions.value = [];
 };
 
 const handleAdd = () => {
@@ -325,10 +315,9 @@ const handleAdd = () => {
   modalVisible.value = true;
 };
 
-const handleUpdate = async (record) => {
+const handleUpdate = (record) => {
   Object.assign(modalForm, record);
   modalVisible.value = true;
-  await loadAttachments(record.projectId);
 };
 
 const handleDelete = async (record) => {
@@ -352,10 +341,22 @@ const handleSubmit = (done) => {
       done(false);
       return;
     }
+    const isNew = !modalForm.contractId;
     const api = modalForm.contractId ? updateContract : addContract;
     const res = await api(modalForm);
     if (res.code === 200) {
-      proxy.$notification.success(modalForm.contractId ? '修改成功' : '新增成功');
+      const contractId = modalForm.contractId || res.data;
+      if (isNew) {
+        modalForm.contractId = contractId;
+      }
+      if (modalForm.filePath && modalForm.projectId && contractId) {
+        await bindAttachmentAfterSave({
+          projectId: modalForm.projectId,
+          filePath: modalForm.filePath,
+          contractId,
+        });
+      }
+      proxy.$notification.success(isNew ? '新增成功' : '修改成功');
       modalVisible.value = false;
       await loadTable();
       done();
@@ -384,7 +385,7 @@ const handleExport = async () => {
 
 onMounted(async () => {
   await loadProjects();
-  await Promise.all([loadTypeOptions(), loadOrgOptions()]);
+  await loadTypeOptions();
   await loadTable();
 });
 </script>

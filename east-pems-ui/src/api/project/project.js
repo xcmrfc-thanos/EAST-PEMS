@@ -34,6 +34,17 @@ export function removeProject(data) {
   });
 }
 
+/**
+ * 远程搜索单位名称（聚合字典与历史工程/合同数据）。
+ */
+export function searchOrgNames(params) {
+  return request({
+    url: `${url}/org/search`,
+    method: 'get',
+    params,
+  });
+}
+
 export function getProjectDashboard() {
   return request({
     url: `${url}/dashboard`,

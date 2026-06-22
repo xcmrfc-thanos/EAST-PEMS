@@ -72,3 +72,11 @@ func (s *AttachmentById) GetId() interface{} {
 	}
 	return s.Id
 }
+
+type AttachmentBindReq struct {
+	ProjectId  int    `json:"projectId" binding:"required"`
+	FilePath   string `json:"filePath" binding:"required"`
+	ContractId int    `json:"contractId"`
+	PaymentId  int    `json:"paymentId"`
+	AuditId    int    `json:"auditId"`
+}

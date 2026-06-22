@@ -209,12 +209,13 @@ func (e SysDictData) GetAll(c *gin.Context) {
 		e.Error(500, err, "查询失败")
 		return
 	}
-	l := make([]dto.SysDictDataGetAllResp, 0)
+	l := make([]dto.SysDictDataGetAllResp, 0, len(list))
 	for _, i := range list {
-		d := dto.SysDictDataGetAllResp{}
-		e.Translate(i, &d)
-		l = append(l, d)
+		l = append(l, dto.SysDictDataGetAllResp{
+			DictLabel: i.DictLabel,
+			DictValue: i.DictValue,
+		})
 	}
 
-	e.OK(l,"查询成功")
+	e.OK(l, "查询成功")
 }

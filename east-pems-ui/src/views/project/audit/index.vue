@@ -127,6 +127,18 @@
           <a-input-number v-model="modalForm.paidAmount" :min="0" :precision="2" style="width: 100%" />
         </a-form-item>
 
+        <a-form-item label="审计资料">
+          <InlineAttachmentList
+            ref="attachmentListRef"
+            :project-id="modalForm.projectId"
+            :audit-id="modalForm.auditId"
+            :contract-id="modalForm.contractId"
+            :category="ATTACHMENT_CATEGORY_AUDIT"
+            accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
+            :ensure-context="ensureAuditContext"
+          />
+        </a-form-item>
+
         <a-form-item field="remark" label="备注">
           <a-textarea v-model="modalForm.remark" :auto-size="{ minRows: 2, maxRows: 4 }" placeholder="可选" />
         </a-form-item>
@@ -139,10 +151,13 @@
 import { getCurrentInstance, onMounted, reactive, ref } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import ProjectListLayout from '@/components/ProjectListLayout.vue';
+import InlineAttachmentList from '@/components/InlineAttachmentList.vue';
 import { IconDelete, IconDownload, IconEdit, IconFile, IconPlus } from '@arco-design/web-vue/es/icon';
 import { addAudit, exportAuditExcel, getAudit, removeAudit, updateAudit } from '@/api/project/audit';
 import { getContract, getContractByProject } from '@/api/project/contract';
 import { getProject } from '@/api/project/project';
+import { ATTACHMENT_CATEGORY_AUDIT } from '@/constants/project';
+import { bindAttachmentsAfterSave } from '@/utils/attachment';
 import { nextAutoCode } from '@/utils/auto-code';
 
 const { proxy } = getCurrentInstance();
@@ -168,6 +183,7 @@ const modalVisible = ref(false);
 const projectOptions = ref([]);
 const contractOptions = ref([]);
 const modalContractOptions = ref([]);
+const attachmentListRef = ref(null);
 const tableData = ref([]);
 
 const columns = [
@@ -304,6 +320,18 @@ const resetModalForm = () => {
     remark: '',
   });
   modalContractOptions.value = [];
+  attachmentListRef.value?.clearFiles();
+};
+
+/**
+ * 上传审计资料前要求已选择项目。
+ */
+const ensureAuditContext = async () => {
+  if (modalForm.projectId) {
+    return modalForm.projectId;
+  }
+  proxy.$message.warning('请先选择所属项目');
+  throw new Error('no project');
 };
 
 const handleAdd = () => {
@@ -363,10 +391,23 @@ const handleSubmit = (done) => {
       done(false);
       return;
     }
+    const isNew = !modalForm.auditId;
     const api = modalForm.auditId ? updateAudit : addAudit;
     const res = await api(modalForm);
     if (res.code === 200) {
-      proxy.$notification.success(modalForm.auditId ? '修改成功' : '新增成功');
+      const auditId = modalForm.auditId || res.data;
+      if (isNew) {
+        modalForm.auditId = auditId;
+      }
+      const filePaths = attachmentListRef.value?.getFilePaths?.() || [];
+      if (filePaths.length && modalForm.projectId && auditId) {
+        await bindAttachmentsAfterSave({
+          projectId: modalForm.projectId,
+          filePaths,
+          auditId,
+        });
+      }
+      proxy.$notification.success(isNew ? '新增成功' : '修改成功');
       modalVisible.value = false;
       await loadTable();
       done();

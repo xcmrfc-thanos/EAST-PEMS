@@ -185,6 +185,8 @@
         </a-form-item>
       </a-form>
     </a-modal>
+
+    <AttachmentPreviewModal ref="previewModalRef" />
   </div>
 </template>
 
@@ -192,9 +194,10 @@
 import { getCurrentInstance, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import ProjectListLayout from '@/components/ProjectListLayout.vue';
+import AttachmentPreviewModal from '@/components/AttachmentPreviewModal.vue';
 import { IconDelete, IconEdit, IconPlus, IconEye, IconUpload } from '@arco-design/web-vue/es/icon';
 import { optionselect as getDictDataOptionselect } from '@/api/admin/sys-dict-data';
-import { deleteAttachment, downloadAttachment, getAttachment, previewAttachment, updateAttachment, uploadAttachment } from '@/api/project/attachment';
+import { deleteAttachment, downloadAttachment, getAttachment, updateAttachment, uploadAttachment } from '@/api/project/attachment';
 import { getContract, getContractByProject } from '@/api/project/contract';
 import { getPayment } from '@/api/project/payment';
 import { getAudit } from '@/api/project/audit';
@@ -206,6 +209,7 @@ import { getDictLabel, normalizeDictOptions } from '@/utils/dict';
 
 const { proxy } = getCurrentInstance();
 const route = useRoute();
+const previewModalRef = ref(null);
 const currentPage = ref(1);
 const pager = reactive({ count: 0, pageIndex: 1, pageSize: 10 });
 const queryForm = reactive({ projectId: '', contractId: '', paymentId: '', auditId: '', category: '' });
@@ -317,14 +321,6 @@ const auditLabelById = (auditId) => {
 };
 
 const categoryLabel = (category) => getDictLabel(categoryOptions.value, category, category || '-');
-
-const buildFileUrl = (path) => {
-  if (!path) return '';
-  if (/^https?:\/\//i.test(path)) return path;
-  const base = import.meta.env.VITE_APP_BASE_URL || window.location.origin;
-  const origin = /^https?:\/\//i.test(base) ? base : `${window.location.origin}${base.startsWith('/') ? base : `/${base}`}`;
-  return new URL(path.startsWith('/') ? path : `/${path}`, origin).toString();
-};
 
 const loadProjects = async () => {
   const res = await getProject({ pageIndex: 1, pageSize: 9999 });
@@ -501,19 +497,12 @@ const handleFileChange = (event) => {
   }
 };
 
-const handlePreview = async (record) => {
-  const res = await previewAttachment(record.attachmentId);
-  if (res.code === 200) {
-    const payload = res.data || {};
-    const url = payload.url || payload.filePath || record.filePath;
-    if (url) {
-      window.open(buildFileUrl(url), '_blank', 'noopener,noreferrer');
-    } else {
-      proxy.$message.warning('未找到可预览的文件地址');
-    }
-  } else {
-    proxy.$notification.error(res.msg);
-  }
+const handlePreview = (record) => {
+  previewModalRef.value?.open({
+    attachmentId: record.attachmentId,
+    fileName: record.fileName,
+    filePath: record.filePath,
+  });
 };
 
 const handleDownload = async (record) => {

@@ -102,6 +102,45 @@ func (e *Attachment) Update(c *dto.AttachmentUpdateReq, p *actions.DataPermissio
 	})
 }
 
+// BindRelation 按文件路径回填合同/支付/审计关联，便于业务单保存后自动挂接附件。
+func (e *Attachment) BindRelation(c *dto.AttachmentBindReq, p *actions.DataPermission) error {
+	return e.Orm.Transaction(func(tx *gorm.DB) error {
+		var model models.Attachment
+		db := tx.Scopes(actions.Permission(model.TableName(), p)).
+			Where("project_id = ? AND file_path = ?", c.ProjectId, c.FilePath).
+			First(&model)
+		if db.Error != nil {
+			if errors.Is(db.Error, gorm.ErrRecordNotFound) {
+				return errors.New("附件不存在")
+			}
+			return db.Error
+		}
+		if c.ContractId > 0 {
+			if err := ensureContractBelongsToProject(tx, c.ProjectId, c.ContractId); err != nil {
+				return err
+			}
+			model.ContractId = c.ContractId
+		}
+		if c.PaymentId > 0 {
+			if err := ensurePaymentBelongsToProject(tx, c.ProjectId, c.PaymentId); err != nil {
+				return err
+			}
+			model.PaymentId = c.PaymentId
+		}
+		if c.AuditId > 0 {
+			if err := ensureAuditBelongsToProject(tx, c.ProjectId, c.AuditId); err != nil {
+				return err
+			}
+			model.AuditId = c.AuditId
+		}
+		return tx.Model(&model).Where("attachment_id = ?", model.AttachmentId).Updates(map[string]interface{}{
+			"contract_id": model.ContractId,
+			"payment_id":  model.PaymentId,
+			"audit_id":    model.AuditId,
+		}).Error
+	})
+}
+
 func (e *Attachment) Remove(c *dto.AttachmentById, p *actions.DataPermission) error {
 	return e.Orm.Transaction(func(tx *gorm.DB) error {
 		var data models.Attachment

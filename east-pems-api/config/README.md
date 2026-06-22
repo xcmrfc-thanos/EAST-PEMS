@@ -30,6 +30,8 @@ settings:
     # 打包后由 build.ps1 替换为: data/main.db
   gen:
     frontpath: ../east-pems-ui/src
+  logger:
+    enableddb: true   # 写入 sys_opera_log，系统管理 → 操作日志 可查询
 ```
 
 ## 本地开发配置

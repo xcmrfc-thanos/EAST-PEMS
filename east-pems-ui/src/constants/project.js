@@ -4,6 +4,11 @@ export const CONTRACT_TYPE_DICT_TYPE = 'contract_type';
 export const ATTACHMENT_CATEGORY_DICT_TYPE = 'attachment_category';
 export const PROJECT_ORG_DICT_TYPE = 'project_org';
 
+export const ATTACHMENT_CATEGORY_CONTRACT = '合同文件';
+export const ATTACHMENT_CATEGORY_PAYMENT = '付款凭证';
+export const ATTACHMENT_CATEGORY_PROJECT = '立项批复';
+export const ATTACHMENT_CATEGORY_AUDIT = '验收报告';
+
 export const PROJECT_STATUS_COLORS = {
   立项: 'gray',
   招标: 'orange',

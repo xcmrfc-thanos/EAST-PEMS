@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -126,6 +127,27 @@ func (e Project) Delete(c *gin.Context) {
 		return
 	}
 	e.OK(req.GetId(), "删除成功")
+}
+
+// SearchOrg 按关键字搜索单位名称，供下拉远程检索使用。
+func (e Project) SearchOrg(c *gin.Context) {
+	s := service.Project{}
+	err := e.MakeContext(c).
+		MakeOrm().
+		MakeService(&s.Service).
+		Errors
+	if err != nil {
+		e.Error(http.StatusBadRequest, err, err.Error())
+		return
+	}
+
+	pageSize, _ := strconv.Atoi(c.DefaultQuery("pageSize", "20"))
+	names, err := s.SearchOrgNames(c.Query("keyword"), pageSize)
+	if err != nil {
+		e.Error(http.StatusInternalServerError, err, "查询失败")
+		return
+	}
+	e.OK(names, "查询成功")
 }
 
 func (e Project) Dashboard(c *gin.Context) {

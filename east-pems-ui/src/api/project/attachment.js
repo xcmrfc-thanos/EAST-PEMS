@@ -18,6 +18,17 @@ export function uploadAttachment(data) {
   });
 }
 
+/**
+ * 业务单保存后，将附件与合同/支付/审计记录关联。
+ */
+export function bindAttachment(data) {
+  return request({
+    url: `${url}/bind`,
+    method: 'put',
+    data,
+  });
+}
+
 export function previewAttachment(id) {
   return request({
     url: `${url}/${id}/preview`,

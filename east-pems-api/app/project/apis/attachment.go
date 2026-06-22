@@ -378,3 +378,20 @@ func (e Attachment) Delete(c *gin.Context) {
 	}
 	e.OK(req.GetId(), "删除成功")
 }
+
+// Bind 保存业务单后，将已上传附件与合同/支付/审计记录关联。
+func (e Attachment) Bind(c *gin.Context) {
+	s := service.Attachment{}
+	req := dto.AttachmentBindReq{}
+	err := e.MakeContext(c).MakeOrm().Bind(&req, binding.JSON).MakeService(&s.Service).Errors
+	if err != nil {
+		e.Error(http.StatusBadRequest, err, err.Error())
+		return
+	}
+	p := actions.GetPermissionFromContext(c)
+	if err = s.BindRelation(&req, p); err != nil {
+		e.Error(http.StatusInternalServerError, err, "关联失败")
+		return
+	}
+	e.OK(nil, "关联成功")
+}

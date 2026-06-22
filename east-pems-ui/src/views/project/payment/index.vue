@@ -123,13 +123,17 @@
           </a-col>
         </a-row>
         <a-row :gutter="16">
-          <a-col :span="12">
-            <a-form-item field="voucherPath" label="凭证选择">
-              <a-select v-model="modalForm.voucherPath" placeholder="请选择已上传附件" allow-clear allow-search>
-                <a-option v-for="item in attachmentOptions" :key="item.attachmentId" :value="item.filePath">
-                  {{ item.fileName }}（{{ item.category }}）
-                </a-option>
-              </a-select>
+          <a-col :span="24">
+            <a-form-item field="voucherPath" label="支付凭证">
+              <InlineAttachmentField
+                v-model="modalForm.voucherPath"
+                :project-id="modalForm.projectId"
+                :contract-id="modalForm.contractId"
+                :payment-id="modalForm.paymentId"
+                :category="ATTACHMENT_CATEGORY_PAYMENT"
+                accept=".pdf,.jpg,.jpeg,.png"
+                :ensure-context="ensureProjectSelected"
+              />
             </a-form-item>
           </a-col>
         </a-row>
@@ -144,11 +148,13 @@
 <script setup>
 import { getCurrentInstance, onMounted, reactive, ref } from 'vue';
 import ProjectListLayout from '@/components/ProjectListLayout.vue';
+import InlineAttachmentField from '@/components/InlineAttachmentField.vue';
 import { IconDelete, IconDownload, IconEdit, IconPlus } from '@arco-design/web-vue/es/icon';
 import { addPayment, exportPaymentExcel, getPayment, removePayment, updatePayment } from '@/api/project/payment';
-import { getAttachment } from '@/api/project/attachment';
 import { getContractByProject } from '@/api/project/contract';
 import { getProject } from '@/api/project/project';
+import { ATTACHMENT_CATEGORY_PAYMENT } from '@/constants/project';
+import { bindAttachmentAfterSave } from '@/utils/attachment';
 import { nextAutoCode } from '@/utils/auto-code';
 
 const { proxy } = getCurrentInstance();
@@ -172,7 +178,6 @@ const modalVisible = ref(false);
 const projectOptions = ref([]);
 const contractOptions = ref([]);
 const modalContractOptions = ref([]);
-const attachmentOptions = ref([]);
 const tableData = ref([]);
 const columns = [
   { title: '支付ID', dataIndex: 'paymentId' },
@@ -226,21 +231,23 @@ const loadContracts = async (projectId) => {
 const loadContractsForModal = async (projectId) => {
   if (!projectId) {
     modalContractOptions.value = [];
-    attachmentOptions.value = [];
     return;
   }
   const res = await getContractByProject(projectId);
   if (res.code === 200) {
     modalContractOptions.value = res.data || [];
   }
-  const attachmentRes = await getAttachment({
-    pageIndex: 1,
-    pageSize: 9999,
-    projectId,
-  });
-  if (attachmentRes.code === 200) {
-    attachmentOptions.value = attachmentRes.data.list || [];
+};
+
+/**
+ * 上传支付凭证前校验已选项目。
+ */
+const ensureProjectSelected = async () => {
+  if (modalForm.projectId) {
+    return modalForm.projectId;
   }
+  proxy.$message.warning('请先选择所属项目');
+  throw new Error('no project');
 };
 
 const loadTable = async () => {
@@ -304,7 +311,6 @@ const resetModalForm = () => {
     remark: '',
   });
   modalContractOptions.value = [];
-  attachmentOptions.value = [];
 };
 
 const handleAdd = () => {
@@ -339,10 +345,22 @@ const handleSubmit = (done) => {
       done(false);
       return;
     }
+    const isNew = !modalForm.paymentId;
     const api = modalForm.paymentId ? updatePayment : addPayment;
     const res = await api(modalForm);
     if (res.code === 200) {
-      proxy.$notification.success(modalForm.paymentId ? '修改成功' : '新增成功');
+      const paymentId = modalForm.paymentId || res.data;
+      if (isNew) {
+        modalForm.paymentId = paymentId;
+      }
+      if (modalForm.voucherPath && modalForm.projectId && paymentId) {
+        await bindAttachmentAfterSave({
+          projectId: modalForm.projectId,
+          filePath: modalForm.voucherPath,
+          paymentId,
+        });
+      }
+      proxy.$notification.success(isNew ? '新增成功' : '修改成功');
       modalVisible.value = false;
       await loadTable();
       done();

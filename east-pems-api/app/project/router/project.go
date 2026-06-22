@@ -18,6 +18,7 @@ func registerProjectRouter(v1 *gin.RouterGroup, authMiddleware *jwt.GinJWTMiddle
 	{
 		r.GET("/export", api.Export)
 		r.GET("/dashboard", api.Dashboard)
+		r.GET("/org/search", api.SearchOrg)
 		r.GET("/:id/summary", api.Summary)
 		r.GET("", api.GetPage)
 		r.GET("/:id", api.Get)
