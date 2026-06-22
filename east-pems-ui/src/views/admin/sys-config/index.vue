@@ -109,8 +109,8 @@
         </a-form-item>
         <a-form-item field="isFrontend" label="前台显示">
           <a-radio-group v-model="modalForm.isFrontend">
-            <a-radio :value="1">是</a-radio>
-            <a-radio :value="0">否</a-radio>
+            <a-radio value="1">是</a-radio>
+            <a-radio value="0">否</a-radio>
           </a-radio-group>
         </a-form-item>
         <a-form-item field="remark" label="备注">
@@ -240,7 +240,7 @@ function useModal() {
   const title = ref('默认标题');
   const modalForm = reactive({
     configType: 'Y',
-    isFrontend: 1,
+    isFrontend: '1',
   });
 
   const rules = {
@@ -258,7 +258,9 @@ function useModal() {
     visible.value = true;
     title.value = '修改参数';
 
-    Object.assign(modalForm, record);
+    Object.assign(modalForm, record, {
+      isFrontend: String(record.isFrontend ?? '0'),
+    });
   };
 
   const handleBeforeOk = (done) => {
@@ -306,16 +308,20 @@ const getSysConfigInfo = async (params = {}) => {
 const handleSubmit = (data) => {
   return new Promise(async (resolve, reject) => {
     try {
+      const payload = {
+        ...data,
+        isFrontend: String(data.isFrontend ?? '0'),
+      };
       let res;
       if (!data.id) {
-        const { code, msg } = await addSysConfig(data);
+        const { code, msg } = await addSysConfig(payload);
         if (code === 200 ) {
           proxy.$notification.success('新增成功');
         } else {
           proxy.$notification.error(msg);
         }
       } else {
-        const { code, msg } = await updateSysConfig(data, data.id);
+        const { code, msg } = await updateSysConfig(payload, data.id);
         if (code === 200 ) {
           proxy.$notification.success('修改成功');
         } else {
