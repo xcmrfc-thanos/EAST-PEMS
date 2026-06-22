@@ -18,8 +18,14 @@ export const usePermissionStore = defineStore('permisson', {
     setMenuList(menus) {
       this.menuList = menus;
     },
-    GenerateRoutes(routeList) {
+    /**
+     * 根据菜单数据生成动态路由
+     */
+    GenerateRoutes(routeList = []) {
       const routes = [];
+      if (!Array.isArray(routeList)) {
+        return routes;
+      }
 
       routeList.forEach((item) => {
         const route = {};
@@ -47,10 +53,18 @@ export const usePermissionStore = defineStore('permisson', {
 
       return routes;
     },
+    /**
+     * 获取当前用户角色菜单并生成路由
+     */
     async getMenuRole() {
       const res = await getUserMenuRole();
+      if (!res || res.code !== 200 || !Array.isArray(res.data)) {
+        this.menuList = [];
+        this.addRouters = [];
+        throw new Error(res?.msg || '获取菜单失败');
+      }
       this.setMenuList(res.data);
-      this.addRouters = await this.GenerateRoutes(res.data);
+      this.addRouters = this.GenerateRoutes(res.data);
     },
     ClearMenuList() {
       this.menuList = [];

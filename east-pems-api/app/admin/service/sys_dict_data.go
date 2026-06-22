@@ -15,6 +15,8 @@ type SysDictData struct {
 	service.Service
 }
 
+const sysDictDataOrder = "dict_sort asc, dict_code asc"
+
 // GetPage 获取列表
 func (e *SysDictData) GetPage(c *dto.SysDictDataGetPageReq, list *[]models.SysDictData, count *int64) error {
 	var err error
@@ -25,6 +27,7 @@ func (e *SysDictData) GetPage(c *dto.SysDictDataGetPageReq, list *[]models.SysDi
 			cDto.MakeCondition(c.GetNeedSearch()),
 			cDto.Paginate(c.GetPageSize(), c.GetPageIndex()),
 		).
+		Order(sysDictDataOrder).
 		Find(list).Limit(-1).Offset(-1).
 		Count(count).Error
 	if err != nil {
@@ -111,6 +114,7 @@ func (e *SysDictData) GetAll(c *dto.SysDictDataGetPageReq, list *[]models.SysDic
 		Scopes(
 			cDto.MakeCondition(c.GetNeedSearch()),
 		).
+		Order(sysDictDataOrder).
 		Find(list).Error
 	if err != nil {
 		e.Log.Errorf("db error: %s", err)

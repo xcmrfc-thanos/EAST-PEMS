@@ -3,13 +3,15 @@ export const normalizeDictOptions = (options = [], fallback = []) => {
   return source
     .map((item) => {
       if (typeof item === 'string') {
-        return { label: item, value: item };
+        return { label: item, value: item, dictSort: 0 };
       }
       const label = item?.dictLabel ?? item?.label ?? item?.value ?? '';
       const value = item?.dictValue ?? item?.value ?? item?.label ?? '';
-      return { label, value };
+      const dictSort = Number(item?.dictSort ?? item?.sort ?? 0);
+      return { label, value, dictSort };
     })
-    .filter((item) => item.label !== '' && item.value !== '');
+    .filter((item) => item.label !== '' && item.value !== '')
+    .sort((a, b) => a.dictSort - b.dictSort || String(a.value).localeCompare(String(b.value)));
 };
 
 export const getDictLabel = (options = [], value, fallback = '-') => {

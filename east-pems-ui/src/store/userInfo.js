@@ -21,15 +21,18 @@ export const useUserStore = defineStore('user', {
       // Akiraka 20230504 设置缓存 token
       storage.setItem('token', token);
     },
+    /**
+     * 获取当前登录用户信息
+     */
     async getUserInfo() {
-      try {
-        const { data } = await getInfo();
-        // storage.setItem('userInfo', res.data);
-        storage.setItem('uid', data.userId);
-        this.userInfo = data;
-      } catch (err) {
-        console.error(err);
+      const res = await getInfo();
+      if (!res || res.code !== 200 || !res.data) {
+        this.userLogout();
+        throw new Error(res?.msg || '获取用户信息失败');
       }
+      const { data } = res;
+      storage.setItem('uid', data.userId);
+      this.userInfo = data;
     },
     async getSysConfig() {
       const sysConfig = storage.getItem('sysConfig');
@@ -48,11 +51,15 @@ export const useUserStore = defineStore('user', {
         this.sysConfig = sysConfig;
       }
     },
+    /**
+     * 退出登录并清除本地缓存
+     */
     userLogout() {
       this.token = null;
+      this.uid = null;
       this.userInfo = null;
-      // Akiraka 20230504 清除缓存 token
       storage.removeItem('token');
+      storage.removeItem('uid');
     }
   }
 })

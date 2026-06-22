@@ -149,6 +149,27 @@ const modalForm = reactive({
   status: 2
 });
 
+/**
+ * 从路由参数获取当前字典类型（路由 param 名为 dictId，值为 dictType 字符串）
+ */
+const getRouteDictType = () => proxy.$route.params.dictId;
+
+/**
+ * 重置弹窗表单并回填当前字典类型
+ */
+const resetModalForm = (extra = {}) => {
+  Object.assign(modalForm, {
+    dictCode: undefined,
+    dictType: getRouteDictType(),
+    dictLabel: undefined,
+    dictValue: undefined,
+    dictSort: 0,
+    status: 2,
+    remark: undefined,
+    ...extra,
+  });
+};
+
 // 表格
 const tableData = ref([]);
 const columns = [
@@ -166,17 +187,14 @@ const columns = [
 const handleAdd = () => {
   modalVisible.value = true;
   modalTitle.value = '新增字典数据';
-
-  Object.assign(modalForm, proxy.$route.params);
+  resetModalForm();
 };
 
 // 修改字典数据
 const handleEdit = (record) => {
   modalVisible.value = true;
   modalTitle.value = '修改字典数据';
-
-  Object.assign(modalForm, proxy.$route.params, record);
-  console.log(modalForm)
+  resetModalForm(record);
 };
 
 // 提交表单前检查
@@ -221,7 +239,7 @@ const handlePageChange = (pagerIndex) => {
 // 获取字典数据
 const getDictDataInfo = async (params = {}) => {
   const { data, code, msg } = await getDictData({
-    dictType: params.dictId
+    dictType: params.dictId || getRouteDictType()
   });
   if ( code === 200 ) {
     tableData.value = data.list;

@@ -1,10 +1,23 @@
 import axios from 'axios';
 import { Message } from '@arco-design/web-vue';
-import { useUserStore } from '../store/userInfo'
+import { useUserStore } from '../store/userInfo';
+
+/**
+ * 鉴权失效时清除登录态并跳转登录页
+ */
+const handleUnauthorized = (msg) => {
+  const store = useUserStore();
+  Message.error({
+    content: msg || 'Token 已过期, 请重新登陆',
+    duration: 3000,
+  });
+  store.userLogout();
+  import('../router').then((m) => m.default.push('/login'));
+};
 
 // create an axios instance
 const service = axios.create({
-  baseUrl: import.meta.env.VITE_APP_BASE_URL,
+  baseURL: import.meta.env.VITE_APP_BASE_URL,
   timeout: 8000,
 });
 
@@ -31,28 +44,27 @@ service.interceptors.request.use(
 // response interceptor
 service.interceptors.response.use(
   (response) => {
-    return response.data;
+    const res = response.data;
+    // 后端鉴权失败仍返回 HTTP 200，需在 body.code 中判断
+    if (res?.code === 401) {
+      handleUnauthorized(res.msg);
+      return Promise.reject(new Error(res.msg || 'Unauthorized'));
+    }
+    return res;
   },
   (error) => {
-    const store = useUserStore();
-    const { code, msg } = error.response.data;
-    // 如果过期则退出登录
+    const data = error.response?.data;
+    const code = data?.code;
+    const msg = data?.msg || error.message;
     if (code === 401) {
-      Message.error({
-        content: 'Token 已过期, 请重新登陆',
-        duration: 3000
-      });
-      // 重定向路由到登陆页面
-      store.userLogout();
-      // Akiraka 20230410 重定向到登录页面
-      return router.push('/login');
-    } else {
-      Message.error({
-        content: error.message,
-        duration: 3000
-      })
-      return Promise.reject(msg);
+      handleUnauthorized(msg);
+      return Promise.reject(new Error(msg));
     }
+    Message.error({
+      content: msg,
+      duration: 3000,
+    });
+    return Promise.reject(msg);
   }
 );
 

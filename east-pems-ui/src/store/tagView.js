@@ -2,26 +2,42 @@ import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { sessionStorage } from '@/utils/storage';
 
+/**
+ * 从路由对象提取可序列化的标签数据，避免 Vue 响应式循环引用
+ */
+function normalizeView(view) {
+    const title = view.meta?.title || 'no-name';
+    return {
+        path: view.path,
+        name: view.name,
+        title,
+        meta: { title },
+    };
+}
+
+/**
+ * 将标签列表持久化到 sessionStorage
+ */
+function persistVisitedViews(views) {
+    sessionStorage.setItem('tagList', views.map(normalizeView));
+}
+
 export const useTagViewStore = defineStore('tagView', () => {
-    const visitedViews = ref(sessionStorage.getItem('tagList') || []);
+    const stored = sessionStorage.getItem('tagList');
+    const visitedViews = ref(Array.isArray(stored) ? stored.map(normalizeView) : []);
     const cachedViews = ref([]);
 
     function addVisitedViews(view) {
-        console.log(view.meta.title)
-
         // Akiraka 20240228 限制标签数量
         if (visitedViews.value.length >= 20) {
           visitedViews.value.splice(0,1)
         }
 
-        if (visitedViews.value.some(v => v.path === view.path || v.meta.title === view.meta.title)) return;
+        const title = view.meta?.title || 'no-name';
+        if (visitedViews.value.some(v => v.path === view.path || v.meta.title === title)) return;
 
-        visitedViews.value.push(
-            Object.assign({}, view, {
-                title: view.meta.title || 'no-name'
-            })
-        )
-        sessionStorage.setItem('tagList', visitedViews.value);
+        visitedViews.value.push(normalizeView(view));
+        persistVisitedViews(visitedViews.value);
     }
 
     function delVisitedViews(view) {
@@ -31,12 +47,12 @@ export const useTagViewStore = defineStore('tagView', () => {
                 break;
             }
         }
-        sessionStorage.setItem('tagList', visitedViews.value);
+        persistVisitedViews(visitedViews.value);
     }
 
     function delAllVisitedViews(view) {
         visitedViews.value = visitedViews.value.filter(v => v.path === view.path);
-        sessionStorage.setItem('tagList', visitedViews.value);
+        persistVisitedViews(visitedViews.value);
     }
 
     function delLeftVisitedViews(view) {
@@ -46,7 +62,7 @@ export const useTagViewStore = defineStore('tagView', () => {
                 break;
             }
         }
-        sessionStorage.setItem('tagList', visitedViews.value);
+        persistVisitedViews(visitedViews.value);
     }
     function delRightVisitedViews(view) {
         for (const [i, v] of visitedViews.value.entries()) {
@@ -55,7 +71,7 @@ export const useTagViewStore = defineStore('tagView', () => {
                 break;
             }
         }
-        sessionStorage.setItem('tagList', visitedViews.value);
+        persistVisitedViews(visitedViews.value);
     }
 
     function addCachedViews(view) {

@@ -120,15 +120,20 @@ router.beforeEach(async (to, from, next) => {
   if (!store.token && to.name !== 'login') {
     next({ name: 'login' });
   } else {
-    // 判断判断权限有无获取
+    // 判断权限有无获取
     if (store.token && !store.roles) {
-      await store.getUserInfo();
-      await permissionStore.getMenuRole();
-      permissionStore.addRouters.forEach((route) => {
-        router.addRoute('/', route);
-      });
-      // 如果 addRoute 并未完成，路由守卫会一层一层的执行执行，直到 addRoute 完成，找到对应的路由
-      next({ ...to, replace: true })
+      try {
+        await store.getUserInfo();
+        await permissionStore.getMenuRole();
+        permissionStore.addRouters.forEach((route) => {
+          router.addRoute('/', route);
+        });
+        // 如果 addRoute 并未完成，路由守卫会一层一层执行，直到 addRoute 完成并找到对应路由
+        next({ ...to, replace: true });
+      } catch {
+        store.userLogout();
+        next({ name: 'login' });
+      }
     } else {
       next();
     }
