@@ -30,7 +30,7 @@ type ProjectInsertReq struct {
 	Address    string  `json:"address"`
 	Manager    string  `json:"manager"`
 	Phone      string  `json:"phone"`
-	Budget     float64 `json:"budget"`
+	Budget     float64 `json:"budget" vd:"$>=0"`
 	StartDate  string  `json:"startDate"`
 	EndDate    string  `json:"endDate"`
 	RecordNo   string  `json:"recordNo"`

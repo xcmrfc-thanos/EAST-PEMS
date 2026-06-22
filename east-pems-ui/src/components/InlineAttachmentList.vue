@@ -14,7 +14,14 @@
       <div class="upload-title">{{ uploadTitle }}</div>
       <div class="upload-hint">{{ acceptHint }}</div>
       <div class="upload-extra">支持多文件、拖拽上传、Ctrl+V 粘贴截图</div>
-      <a-progress v-if="uploading" :percent="uploadPercent" size="small" style="width: 220px; margin-top: 8px" />
+      <a-progress
+        v-if="uploading"
+        :percent="toArcoProgressPercent(uploadPercent)"
+        :status="uploadPercent >= 100 ? 'success' : 'normal'"
+        size="small"
+        style="width: 260px; margin-top: 8px"
+      />
+      <div v-if="uploading && uploadStatusText" class="upload-status">{{ uploadStatusText }}</div>
     </div>
 
     <div v-if="fileList.length" class="file-list">
@@ -56,8 +63,9 @@ import { computed, ref, watch } from 'vue';
 import { Message } from '@arco-design/web-vue';
 import { IconDelete, IconDownload, IconEye, IconFile, IconUpload } from '@arco-design/web-vue/es/icon';
 import AttachmentPreviewModal from '@/components/AttachmentPreviewModal.vue';
-import { downloadAttachment, getAttachment, uploadAttachment } from '@/api/project/attachment';
+import { downloadAttachment, getAttachment } from '@/api/project/attachment';
 import { buildFileUrl, formatFileSize, validateFileExtension } from '@/utils/file';
+import { chunkThresholdLabelMB, formatUploadError, shouldUseChunkUpload, toArcoProgressPercent, uploadProjectAttachment } from '@/utils/chunk-upload';
 
 const props = defineProps({
   projectId: { type: [Number, String], default: '' },
@@ -65,7 +73,7 @@ const props = defineProps({
   contractId: { type: [Number, String], default: '' },
   category: { type: String, required: true },
   accept: { type: String, default: '.pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx' },
-  maxSizeMB: { type: Number, default: 50 },
+  maxSizeMB: { type: Number, default: 4096 },
   ensureContext: { type: Function, default: null },
 });
 
@@ -73,6 +81,7 @@ const fileInputRef = ref(null);
 const previewModalRef = ref(null);
 const uploading = ref(false);
 const uploadPercent = ref(0);
+const uploadStatusText = ref('');
 const dragOver = ref(false);
 const fileList = ref([]);
 const resolvedProjectId = ref(Number(props.projectId) || 0);
@@ -86,7 +95,8 @@ const uploadTitle = computed(() => {
 
 const acceptHint = computed(() => {
   const extText = props.accept.replace(/\./g, '').replace(/,/g, ' / ').toUpperCase();
-  return `支持 ${extText || '常见文档'}，单个不超过 ${props.maxSizeMB}MB`;
+  const threshold = chunkThresholdLabelMB();
+  return `支持 ${extText || '常见文档'}，单个不超过 ${props.maxSizeMB}MB；超过 ${threshold}MB 分片，支持断点续传`;
 });
 
 /**
@@ -163,22 +173,23 @@ const validateFile = (file) => {
 /**
  * 上传单个文件并追加到列表。
  */
-const uploadOne = async (file, projectId) => {
+const uploadOne = async (file, projectId, onProgress) => {
   if (!validateFile(file)) {
-    return;
+    return null;
   }
-  const formData = new FormData();
-  formData.append('projectId', String(projectId));
-  formData.append('category', props.category);
-  if (props.contractId) {
-    formData.append('contractId', String(props.contractId));
-  }
-  if (props.auditId) {
-    formData.append('auditId', String(props.auditId));
-  }
-  formData.append('file', file);
-
-  const res = await uploadAttachment(formData);
+  const res = await uploadProjectAttachment(
+    file,
+    {
+      projectId,
+      category: props.category,
+      contractId: props.contractId,
+      auditId: props.auditId,
+    },
+    onProgress,
+    (text) => {
+      uploadStatusText.value = text;
+    },
+  );
   if (res.code === 200) {
     const item = {
       attachmentId: res.data.attachmentId,
@@ -190,9 +201,10 @@ const uploadOne = async (file, projectId) => {
     if (!fileList.value.some((row) => row.filePath === item.filePath)) {
       fileList.value.unshift(item);
     }
-  } else {
-    Message.error(res.msg || `${file.name} 上传失败`);
+    return item;
   }
+  Message.error(res.msg || `${file.name} 上传失败`);
+  return null;
 };
 
 /**
@@ -210,17 +222,30 @@ const uploadFiles = async (files) => {
   }
 
   uploading.value = true;
-  uploadPercent.value = 8;
+  uploadPercent.value = 0;
+  let successCount = 0;
   try {
-    const step = Math.floor(90 / list.length);
     for (let i = 0; i < list.length; i += 1) {
-      await uploadOne(list[i], projectId);
-      uploadPercent.value = Math.min(98, 8 + step * (i + 1));
+      const file = list[i];
+      uploadStatusText.value = shouldUseChunkUpload(file.size)
+        ? `分片上传 ${file.name}（${i + 1}/${list.length}）`
+        : `上传 ${file.name}（${i + 1}/${list.length}）`;
+      // eslint-disable-next-line no-await-in-loop
+      const item = await uploadOne(file, projectId, (pct) => {
+        const base = (i / list.length) * 100;
+        uploadPercent.value = Math.round(base + pct / list.length);
+      });
+      if (item) {
+        successCount += 1;
+      }
     }
-    Message.success(`成功上传 ${list.length} 个文件`);
+    if (successCount > 0) {
+      Message.success(`成功上传 ${successCount} 个文件`);
+    }
   } finally {
     uploading.value = false;
     uploadPercent.value = 0;
+    uploadStatusText.value = '';
   }
 };
 
@@ -348,7 +373,8 @@ defineExpose({ getFilePaths, clearFiles });
 }
 
 .upload-hint,
-.upload-extra {
+.upload-extra,
+.upload-status {
   margin-top: 4px;
   color: var(--color-text-3);
   font-size: 12px;

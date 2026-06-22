@@ -86,6 +86,12 @@ func run() error {
 		f()
 	}
 
+	if removed, err := storage.CleanupExpiredChunkSessions(storage.DefaultChunkMaxAge); err != nil {
+		log.Warnf("cleanup chunk sessions: %s", err.Error())
+	} else if removed > 0 {
+		log.Infof("removed %d expired chunk upload sessions", removed)
+	}
+
 	srv := &http.Server{
 		Addr:    fmt.Sprintf("%s:%d", config.ApplicationConfig.Host, config.ApplicationConfig.Port),
 		Handler: sdk.Runtime.GetEngine(),
@@ -169,6 +175,8 @@ func initRouter() {
 	switch h.(type) {
 	case *gin.Engine:
 		r = h.(*gin.Engine)
+		// 分片约 5MB，限制 multipart 内存解析上限，超出部分落盘
+		r.MaxMultipartMemory = 8 << 20
 	default:
 		log.Fatal("not support other engine")
 		//os.Exit(-1)

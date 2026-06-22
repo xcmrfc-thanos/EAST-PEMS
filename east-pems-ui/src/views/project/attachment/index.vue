@@ -179,8 +179,16 @@
             </a-space>
             <input ref="fileInputRef" class="hidden-file-input" type="file" @change="handleFileChange" />
             <div class="upload-tip">
-              {{ modalForm.attachmentId ? '不选择则保留当前文件，选择后将覆盖旧文件。' : '文件会自动保存到服务器路径，不需要手工填写路径。' }}
+              {{ modalForm.attachmentId ? '不选择则保留当前文件，选择后将覆盖旧文件。' : '文件会自动保存到 data/files，超过 100MB 自动分片上传。' }}
             </div>
+            <a-progress
+              v-if="isUploading"
+              :percent="toArcoProgressPercent(uploadPercent)"
+              :status="uploadPercent >= 100 ? 'success' : 'normal'"
+              size="small"
+              style="width: 100%; margin-top: 8px"
+            />
+            <div v-if="isUploading && uploadStatusText" class="upload-status">{{ uploadStatusText }}</div>
           </div>
         </a-form-item>
       </a-form>
@@ -197,7 +205,7 @@ import ProjectListLayout from '@/components/ProjectListLayout.vue';
 import AttachmentPreviewModal from '@/components/AttachmentPreviewModal.vue';
 import { IconDelete, IconEdit, IconPlus, IconEye, IconUpload } from '@arco-design/web-vue/es/icon';
 import { optionselect as getDictDataOptionselect } from '@/api/admin/sys-dict-data';
-import { deleteAttachment, downloadAttachment, getAttachment, updateAttachment, uploadAttachment } from '@/api/project/attachment';
+import { deleteAttachment, downloadAttachment, getAttachment, updateAttachment } from '@/api/project/attachment';
 import { getContract, getContractByProject } from '@/api/project/contract';
 import { getPayment } from '@/api/project/payment';
 import { getAudit } from '@/api/project/audit';
@@ -206,6 +214,7 @@ import {
   ATTACHMENT_CATEGORY_DICT_TYPE,
 } from '@/constants/project';
 import { getDictLabel, normalizeDictOptions } from '@/utils/dict';
+import { formatUploadError, shouldUseChunkUpload, toArcoProgressPercent, uploadProjectAttachment } from '@/utils/chunk-upload';
 
 const { proxy } = getCurrentInstance();
 const route = useRoute();
@@ -228,6 +237,8 @@ const fileInputRef = ref(null);
 const selectedFile = ref(null);
 const selectedFileName = ref('');
 const isUploading = ref(false);
+const uploadPercent = ref(0);
+const uploadStatusText = ref('');
 
 const projectOptions = ref([]);
 const contractOptions = ref([]);
@@ -484,6 +495,14 @@ const handleModalContractChange = async (contractId) => {
 };
 
 const triggerFilePick = () => {
+  if (!modalForm.projectId) {
+    proxy.$message.warning('请先选择所属项目');
+    return;
+  }
+  if (!modalForm.category) {
+    proxy.$message.warning('请先选择资料分类');
+    return;
+  }
   fileInputRef.value?.click();
 };
 
@@ -553,21 +572,53 @@ const handleSubmit = (done) => {
 
     try {
       isUploading.value = true;
-      const formData = new FormData();
-      if (modalForm.attachmentId) {
+      uploadPercent.value = 0;
+      const meta = {
+        projectId: modalForm.projectId,
+        category: modalForm.category,
+        contractId: modalForm.contractId || 0,
+        paymentId: modalForm.paymentId || 0,
+        auditId: modalForm.auditId || 0,
+        remark: modalForm.remark || '',
+        attachmentId: modalForm.attachmentId || 0,
+      };
+
+      let res;
+      if (selectedFile.value && (shouldUseChunkUpload(selectedFile.value.size) || !modalForm.attachmentId)) {
+        uploadStatusText.value = shouldUseChunkUpload(selectedFile.value.size) ? '分片上传中…' : '上传中…';
+        res = await uploadProjectAttachment(selectedFile.value, meta, (pct) => {
+          uploadPercent.value = pct;
+        }, (text) => {
+          uploadStatusText.value = text;
+        });
+      } else if (modalForm.attachmentId) {
+        const formData = new FormData();
         formData.append('attachmentId', modalForm.attachmentId);
-      }
-      formData.append('projectId', modalForm.projectId);
-      formData.append('contractId', modalForm.contractId || '');
-      formData.append('paymentId', modalForm.paymentId || '');
-      formData.append('auditId', modalForm.auditId || '');
-      formData.append('category', modalForm.category);
-      formData.append('remark', modalForm.remark || '');
-      if (selectedFile.value) {
-        formData.append('file', selectedFile.value);
+        formData.append('projectId', modalForm.projectId);
+        formData.append('contractId', modalForm.contractId || '');
+        formData.append('paymentId', modalForm.paymentId || '');
+        formData.append('auditId', modalForm.auditId || '');
+        formData.append('category', modalForm.category);
+        formData.append('remark', modalForm.remark || '');
+        if (selectedFile.value) {
+          formData.append('file', selectedFile.value);
+        }
+        res = await updateAttachment(formData, {
+          onUploadProgress: (event) => {
+            if (event.total) {
+              uploadPercent.value = Math.round((event.loaded / event.total) * 100);
+            }
+          },
+        });
+        if (res.code !== 200) {
+          throw new Error(res.msg || '上传失败');
+        }
+      } else {
+        proxy.$message.error('请选择上传文件');
+        done(false);
+        return;
       }
 
-      const res = modalForm.attachmentId ? await updateAttachment(formData) : await uploadAttachment(formData);
       if (res.code === 200) {
         proxy.$notification.success(modalForm.attachmentId ? '修改成功' : '上传成功');
         modalVisible.value = false;
@@ -578,10 +629,12 @@ const handleSubmit = (done) => {
         done(false);
       }
     } catch (error) {
-      proxy.$notification.error(error?.message || '上传失败');
+      proxy.$notification.error(formatUploadError(error));
       done(false);
     } finally {
       isUploading.value = false;
+      uploadPercent.value = 0;
+      uploadStatusText.value = '';
     }
   });
 };
@@ -632,7 +685,8 @@ watch(
   font-weight: 500;
 }
 
-.upload-tip {
+.upload-tip,
+.upload-status {
   margin-top: 8px;
   color: #86909c;
   font-size: 12px;

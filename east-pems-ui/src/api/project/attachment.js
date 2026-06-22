@@ -10,11 +10,50 @@ export function getAttachment(params) {
   });
 }
 
-export function uploadAttachment(data) {
+export function uploadAttachment(data, config = {}) {
   return request({
     url: `${url}/upload`,
     method: 'post',
     data,
+    timeout: 0,
+    ...config,
+  });
+}
+
+/**
+ * 初始化分片上传（断点续传：返回 uploadId 与已上传分片）。
+ */
+export function initAttachmentChunkUpload(data) {
+  return request({
+    url: `${url}/upload-chunk/init`,
+    method: 'post',
+    data,
+    timeout: 0,
+  });
+}
+
+/**
+ * 上传单个分片（大文件）。
+ */
+export function uploadAttachmentChunk(data, config = {}) {
+  return request({
+    url: `${url}/upload-chunk`,
+    method: 'post',
+    data,
+    timeout: 0,
+    ...config,
+  });
+}
+
+/**
+ * 合并分片并创建附件记录。
+ */
+export function mergeAttachmentChunks(data) {
+  return request({
+    url: `${url}/upload-merge`,
+    method: 'post',
+    data,
+    timeout: 0,
   });
 }
 
@@ -52,10 +91,12 @@ export function deleteAttachment(data) {
   });
 }
 
-export function updateAttachment(data) {
+export function updateAttachment(data, config = {}) {
   return request({
     url,
     method: 'put',
     data,
+    timeout: data instanceof FormData ? 0 : 8000,
+    ...config,
   });
 }

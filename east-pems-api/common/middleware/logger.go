@@ -21,6 +21,27 @@ import (
 	"east-pems/common/global"
 )
 
+const maxOperLogBodyBytes = 1024 * 1024
+
+// shouldSkipBodyLog 判断是否跳过读取请求体（大文件/multipart 上传避免内存暴涨）。
+func shouldSkipBodyLog(c *gin.Context) bool {
+	if c.Request.Method == http.MethodGet || c.Request.Method == http.MethodOptions {
+		return true
+	}
+	ct := c.GetHeader("Content-Type")
+	if strings.HasPrefix(ct, "multipart/form-data") {
+		return true
+	}
+	if c.Request.ContentLength > maxOperLogBodyBytes {
+		return true
+	}
+	url := c.Request.RequestURI
+	if strings.Contains(url, "/upload") || strings.Contains(url, "/download") || strings.Contains(url, "/upload-chunk") {
+		return true
+	}
+	return false
+}
+
 // LoggerToFile 日志记录到文件
 func LoggerToFile() gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -29,18 +50,26 @@ func LoggerToFile() gin.HandlerFunc {
 		startTime := time.Now()
 		// 处理请求
 		var body string
-		switch c.Request.Method {
-		case http.MethodPost, http.MethodPut, http.MethodGet, http.MethodDelete:
+		if shouldSkipBodyLog(c) {
+			if strings.HasPrefix(c.GetHeader("Content-Type"), "multipart/form-data") ||
+				strings.Contains(c.Request.RequestURI, "/upload") {
+				body = "[file upload]"
+			}
+		} else if c.Request.Method == http.MethodPost || c.Request.Method == http.MethodPut || c.Request.Method == http.MethodDelete {
 			bf := bytes.NewBuffer(nil)
 			wt := bufio.NewWriter(bf)
-			_, err := io.Copy(wt, c.Request.Body)
+			_, err := io.Copy(wt, io.LimitReader(c.Request.Body, maxOperLogBodyBytes+1))
 			if err != nil {
 				log.Warnf("copy body error, %s", err.Error())
 				err = nil
 			}
 			rb, _ := ioutil.ReadAll(bf)
-			c.Request.Body = ioutil.NopCloser(bytes.NewBuffer(rb))
-			body = string(rb)
+			c.Request.Body = ioutil.NopCloser(io.MultiReader(bytes.NewBuffer(rb), c.Request.Body))
+			if len(rb) > maxOperLogBodyBytes {
+				body = string(rb[:maxOperLogBodyBytes]) + "...(truncated)"
+			} else {
+				body = string(rb)
+			}
 		}
 
 		c.Next()
@@ -95,6 +124,9 @@ func LoggerToFile() gin.HandlerFunc {
 			log.Fields(map[string]interface{}{})
 		}()
 		if c.Request.Method != "OPTIONS" && config.LoggerConfig.EnabledDB && statusCode != 404 {
+			if strings.Contains(reqUri, "/upload-chunk") {
+				return
+			}
 			SetDBOperLog(c, clientIP, statusCode, reqUri, reqMethod, latencyTime, body, result, statusBus)
 		}
 	}
@@ -124,12 +156,12 @@ func SetDBOperLog(c *gin.Context, clientIP string, statusCode int, reqUri string
 	} else {
 		l["status"] = dto.OperaStatusDisable
 	}
-	q := sdk.Runtime.GetMemoryQueue(c.Request.Host)
+	q := sdk.Runtime.GetMemoryQueue("")
 	message, err := sdk.Runtime.GetStreamMessage("", global.OperateLog, l)
 	if err != nil {
 		log.Errorf("GetStreamMessage error, %s", err.Error())
 		// 日志报错错误，不中断请求
-	} else {
+	} else if q != nil {
 		err = q.Append(message)
 		if err != nil {
 			log.Errorf("Append message error, %s", err.Error())

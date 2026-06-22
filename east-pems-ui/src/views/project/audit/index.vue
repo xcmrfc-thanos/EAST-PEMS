@@ -157,6 +157,7 @@ import { addAudit, exportAuditExcel, getAudit, removeAudit, updateAudit } from '
 import { getContract, getContractByProject } from '@/api/project/contract';
 import { getProject } from '@/api/project/project';
 import { ATTACHMENT_CATEGORY_AUDIT } from '@/constants/project';
+import { amountRule } from '@/utils/form-rules';
 import { bindAttachmentsAfterSave } from '@/utils/attachment';
 import { nextAutoCode } from '@/utils/auto-code';
 
@@ -203,7 +204,7 @@ const rules = {
   projectId: [{ required: true, message: '请选择所属项目' }],
   contractId: [{ required: true, message: '请选择关联合同' }],
   auditDate: [{ required: true, message: '请选择审计日期' }],
-  auditAmount: [{ required: true, message: '请输入审计金额' }],
+  auditAmount: [amountRule('请输入审计金额')],
 };
 
 const formatMoney = (value) => `¥${Number(value || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

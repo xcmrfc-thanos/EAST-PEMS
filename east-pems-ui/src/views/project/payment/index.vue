@@ -154,6 +154,7 @@ import { addPayment, exportPaymentExcel, getPayment, removePayment, updatePaymen
 import { getContractByProject } from '@/api/project/contract';
 import { getProject } from '@/api/project/project';
 import { ATTACHMENT_CATEGORY_PAYMENT } from '@/constants/project';
+import { amountRule } from '@/utils/form-rules';
 import { bindAttachmentAfterSave } from '@/utils/attachment';
 import { nextAutoCode } from '@/utils/auto-code';
 
@@ -195,8 +196,8 @@ const rules = {
   projectId: [{ required: true, message: '请选择所属项目' }],
   contractId: [{ required: true, message: '请选择关联合同' }],
   payDate: [{ required: true, message: '请输入支付日期' }],
-  applyAmount: [{ required: true, message: '请输入本次申请金额' }],
-  amount: [{ required: true, message: '请输入支付金额' }],
+  applyAmount: [amountRule('请输入本次申请金额')],
+  amount: [amountRule('请输入支付金额')],
 };
 
 const formatMoney = (value) => `¥${Number(value || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

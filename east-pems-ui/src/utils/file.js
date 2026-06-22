@@ -36,11 +36,10 @@ export function validateFileExtension(file, accept) {
 }
 
 /**
- * 根据文件名或路径推断预览类型。
+ * 根据文件名或路径推断预览类型（仅图片走页内弹窗，其余交给浏览器）。
  */
 export function guessPreviewType(fileName, filePath) {
   const source = `${fileName || ''} ${filePath || ''}`.toLowerCase();
-  if (/\.(pdf)(\?|$)/i.test(source)) return 'pdf';
-  if (/\.(png|jpe?g|gif|webp|bmp)(\?|$)/i.test(source)) return 'image';
+  if (/\.(png|jpe?g|gif|webp|bmp|svg)(\?|$)/i.test(source)) return 'image';
   return 'other';
 }

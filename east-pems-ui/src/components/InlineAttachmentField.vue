@@ -19,7 +19,14 @@
       <div class="upload-title">{{ uploadTitle }}</div>
       <div class="upload-hint">{{ acceptHint }}</div>
       <div v-if="ensureContext && !canUpload" class="upload-extra">支持 Ctrl+V 粘贴截图上传</div>
-      <a-progress v-if="uploading" :percent="uploadPercent" size="small" style="width: 220px; margin-top: 8px" />
+      <a-progress
+        v-if="uploading"
+        :percent="toArcoProgressPercent(uploadPercent)"
+        :status="uploadPercent >= 100 ? 'success' : 'normal'"
+        size="small"
+        style="width: 260px; margin-top: 8px"
+      />
+      <div v-if="uploading && uploadStatusText" class="upload-status">{{ uploadStatusText }}</div>
     </div>
 
     <div v-if="currentFile" class="file-card">
@@ -78,9 +85,9 @@ import AttachmentPreviewModal from '@/components/AttachmentPreviewModal.vue';
 import {
   downloadAttachment,
   getAttachment,
-  uploadAttachment,
 } from '@/api/project/attachment';
 import { buildFileUrl, formatFileSize, validateFileExtension } from '@/utils/file';
+import { chunkThresholdLabelMB, formatUploadError, shouldUseChunkUpload, toArcoProgressPercent, uploadProjectAttachment } from '@/utils/chunk-upload';
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
@@ -90,7 +97,7 @@ const props = defineProps({
   paymentId: { type: [Number, String], default: '' },
   auditId: { type: [Number, String], default: '' },
   accept: { type: String, default: '.pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx' },
-  maxSizeMB: { type: Number, default: 50 },
+  maxSizeMB: { type: Number, default: 4096 },
   disabled: { type: Boolean, default: false },
   ensureContext: { type: Function, default: null },
 });
@@ -101,6 +108,7 @@ const fileInputRef = ref(null);
 const previewModalRef = ref(null);
 const uploading = ref(false);
 const uploadPercent = ref(0);
+const uploadStatusText = ref('');
 const dragOver = ref(false);
 const attachmentOptions = ref([]);
 const currentFile = ref(null);
@@ -117,7 +125,8 @@ const uploadTitle = computed(() => {
 
 const acceptHint = computed(() => {
   const extText = props.accept.replace(/\./g, '').replace(/,/g, ' / ').toUpperCase();
-  return `支持 ${extText || '常见文档'}，单个不超过 ${props.maxSizeMB}MB，上传后自动归档至资料附件`;
+  const threshold = chunkThresholdLabelMB();
+  return `支持 ${extText || '常见文档'}，单个不超过 ${props.maxSizeMB}MB；超过 ${threshold}MB 分片上传，支持断点续传`;
 });
 
 /**
@@ -240,25 +249,25 @@ const uploadFile = async (file) => {
   }
 
   uploading.value = true;
-  uploadPercent.value = 12;
+  uploadPercent.value = 0;
+  uploadStatusText.value = shouldUseChunkUpload(file.size) ? '分片上传中…' : '上传中…';
   try {
-    const formData = new FormData();
-    formData.append('projectId', String(projectId));
-    formData.append('category', props.category);
-    if (props.contractId) {
-      formData.append('contractId', String(props.contractId));
-    }
-    if (props.paymentId) {
-      formData.append('paymentId', String(props.paymentId));
-    }
-    if (props.auditId) {
-      formData.append('auditId', String(props.auditId));
-    }
-    formData.append('file', file);
-
-    uploadPercent.value = 48;
-    const res = await uploadAttachment(formData);
-    uploadPercent.value = 100;
+    const res = await uploadProjectAttachment(
+      file,
+      {
+        projectId,
+        category: props.category,
+        contractId: props.contractId,
+        paymentId: props.paymentId,
+        auditId: props.auditId,
+      },
+      (percent) => {
+        uploadPercent.value = percent;
+      },
+      (text) => {
+        uploadStatusText.value = text;
+      },
+    );
     if (res.code === 200) {
       Message.success('上传成功，已写入资料附件');
       currentFile.value = {
@@ -275,10 +284,11 @@ const uploadFile = async (file) => {
       Message.error(res.msg || '上传失败');
     }
   } catch (error) {
-    Message.error(error?.message || '上传失败');
+    Message.error(formatUploadError(error));
   } finally {
     uploading.value = false;
     uploadPercent.value = 0;
+    uploadStatusText.value = '';
   }
 };
 
@@ -426,7 +436,8 @@ watch(
 }
 
 .upload-hint,
-.upload-extra {
+.upload-extra,
+.upload-status {
   margin-top: 4px;
   color: var(--color-text-3);
   font-size: 12px;

@@ -127,12 +127,12 @@ func LoginLogToDB(c *gin.Context, status string, msg string, username string) {
 	l["username"] = username
 	l["msg"] = msg
 
-	q := sdk.Runtime.GetMemoryQueue(c.Request.Host)
+	q := sdk.Runtime.GetMemoryQueue("")
 	message, err := sdk.Runtime.GetStreamMessage("", global.LoginLog, l)
 	if err != nil {
 		log.Errorf("GetStreamMessage error, %s", err.Error())
 		//日志报错错误，不中断请求
-	} else {
+	} else if q != nil {
 		err = q.Append(message)
 		if err != nil {
 			log.Errorf("Append message error, %s", err.Error())

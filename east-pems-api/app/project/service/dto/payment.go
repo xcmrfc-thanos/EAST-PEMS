@@ -22,9 +22,9 @@ type PaymentInsertReq struct {
 	BatchNo       string  `json:"batchNo"`
 	PayDate       string  `json:"payDate" vd:"len($)>0"`
 	ApplyAmount   float64 `json:"applyAmount" vd:"$>=0"`
-	Amount        float64 `json:"amount" vd:"$>0; msg:'支付金额必须大于0'"`
+	Amount        float64 `json:"amount" vd:"$>=0"`
 	InvoiceNo     string  `json:"invoiceNo"`
-	InvoiceAmount float64 `json:"invoiceAmount"`
+	InvoiceAmount float64 `json:"invoiceAmount" vd:"$>=0"`
 	VoucherPath   string  `json:"voucherPath"`
 	Remark        string  `json:"remark"`
 	common.ControlBy

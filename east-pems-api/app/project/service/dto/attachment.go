@@ -80,3 +80,28 @@ type AttachmentBindReq struct {
 	PaymentId  int    `json:"paymentId"`
 	AuditId    int    `json:"auditId"`
 }
+
+// AttachmentChunkInitReq 分片上传初始化（断点续传）。
+type AttachmentChunkInitReq struct {
+	Fingerprint string `json:"fingerprint" binding:"required"`
+	FileName    string `json:"fileName" binding:"required"`
+	FileSize    int64  `json:"fileSize" binding:"required"`
+	TotalChunks int    `json:"totalChunks" binding:"required"`
+	ProjectId   int    `json:"projectId" binding:"required"`
+}
+
+// AttachmentChunkMergeReq 分片上传合并请求。
+type AttachmentChunkMergeReq struct {
+	UploadId     string `json:"uploadId" binding:"required"`
+	FileName     string `json:"fileName" binding:"required"`
+	FileSize     int64  `json:"fileSize" binding:"required"`
+	TotalChunks  int    `json:"totalChunks" binding:"required"`
+	ProjectId    int    `json:"projectId" binding:"required"`
+	Category     string `json:"category" binding:"required"`
+	ContractId   int    `json:"contractId"`
+	PaymentId    int    `json:"paymentId"`
+	AuditId      int    `json:"auditId"`
+	Remark       string `json:"remark"`
+	MimeType     string `json:"mimeType"`
+	AttachmentId int    `json:"attachmentId"`
+}

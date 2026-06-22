@@ -2,15 +2,16 @@ package service
 
 import (
 	"errors"
+	"os"
+
 	"github.com/go-admin-team/go-admin-core/sdk/service"
+	"gorm.io/gorm"
+
 	"east-pems/app/project/models"
 	"east-pems/app/project/service/dto"
 	"east-pems/common/actions"
+	"east-pems/common/storage"
 	cDto "east-pems/common/dto"
-	"gorm.io/gorm"
-	"os"
-	"path/filepath"
-	"strings"
 )
 
 type Attachment struct {
@@ -154,9 +155,8 @@ func (e *Attachment) Remove(c *dto.AttachmentById, p *actions.DataPermission) er
 		if err := tx.Delete(&data).Error; err != nil {
 			return err
 		}
-		filePath := strings.TrimPrefix(data.FilePath, "/")
-		if filePath != "" {
-			_ = os.Remove(filepath.FromSlash(filePath))
+		if diskPath := storage.ResolveAttachmentDiskPath(data.FilePath); diskPath != "" {
+			_ = os.Remove(diskPath)
 		}
 		return nil
 	})

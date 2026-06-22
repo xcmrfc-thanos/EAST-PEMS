@@ -163,6 +163,7 @@ import { getProject } from '@/api/project/project';
 import { ATTACHMENT_CATEGORY_CONTRACT, CONTRACT_TYPE_DICT_TYPE } from '@/constants/project';
 import { bindAttachmentAfterSave } from '@/utils/attachment';
 import { nextAutoCode } from '@/utils/auto-code';
+import { amountRule } from '@/utils/form-rules';
 import { normalizeDictOptions } from '@/utils/dict';
 
 const { proxy } = getCurrentInstance();
@@ -207,7 +208,7 @@ const columns = [
 const rules = {
   projectId: [{ required: true, message: '请选择所属项目' }],
   name: [{ required: true, message: '请输入合同名称' }],
-  amount: [{ required: true, message: '请输入合同总价' }],
+  amount: [amountRule('请输入合同总价')],
 };
 
 const formatMoney = (value) => `¥${Number(value || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

@@ -54,6 +54,7 @@ func sysStaticFileRouter(r *gin.RouterGroup) {
 		return
 	}
 	r.Static("/static", "./static")
+	r.Static("/files", "./data/files")
 	serveFrontendRouter(r)
 	if config.ApplicationConfig.Mode != "prod" {
 		r.Static("/form-generator", "./static/form-generator")
@@ -69,6 +70,7 @@ func registerFrontendFallback(r *gin.Engine) {
 		if strings.HasPrefix(path, "/api/") ||
 			strings.HasPrefix(path, "/swagger/") ||
 			strings.HasPrefix(path, "/static/") ||
+			strings.HasPrefix(path, "/files/") ||
 			strings.HasPrefix(path, "/assets/") ||
 			path == "/info" ||
 			strings.HasPrefix(path, "/ws") {

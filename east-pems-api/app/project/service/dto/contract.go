@@ -25,11 +25,11 @@ type ContractInsertReq struct {
 	PartyA         string  `json:"partyA"`
 	PartyB         string  `json:"partyB"`
 	SignDate       string  `json:"signDate"`
-	Amount         float64 `json:"amount"`
-	PaidAmount     float64 `json:"paidAmount"`
-	RemainAmount   float64 `json:"remainAmount"`
-	PayRatio       float64 `json:"payRatio"`
-	WarrantyAmount float64 `json:"warrantyAmount"`
+	Amount         float64 `json:"amount" vd:"$>=0"`
+	PaidAmount     float64 `json:"paidAmount" vd:"$>=0"`
+	RemainAmount   float64 `json:"remainAmount" vd:"$>=0"`
+	PayRatio       float64 `json:"payRatio" vd:"$>=0"`
+	WarrantyAmount float64 `json:"warrantyAmount" vd:"$>=0"`
 	WarrantyDate   string  `json:"warrantyDate"`
 	PayTerms       string  `json:"payTerms"`
 	FilePath       string  `json:"filePath"`
